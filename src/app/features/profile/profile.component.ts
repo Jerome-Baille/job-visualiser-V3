@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, FormGroup, Validators, ValidationErrors, AbstractControl, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,6 +11,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDividerModule } from '@angular/material/divider';
 import { UserData } from '../../shared/interfaces';
 import { UserService } from '../../core/services/user.service';
+import { environment } from '../../../environments/environment';
 import { ConfirmationDialogComponent } from '../../shared/components/confirmation-dialog/confirmation-dialog.component';
 
 @Component({
@@ -35,47 +36,23 @@ export class ProfileComponent implements OnInit {
 
   profileForm!: FormGroup;
   profile: UserData | null = null;
-  showPassword = false;
-  showConfirmPassword = false;
+  // Passwords are only changed in the authentication service
+  readonly accountUrl = `${environment.authFrontURL}/profile`;
   isSubmitting = false;
 
   ngOnInit() {
     this.userService.getProfile().then(data => {
       this.profile = data;
       this.profileForm = this.fb.group({
-        username: [data.username, Validators.required],
-        password: ['', [
-          Validators.required,
-          Validators.minLength(8),
-          Validators.maxLength(100),
-          Validators.pattern(/[a-z]/),
-          Validators.pattern(/[A-Z]/),
-          Validators.pattern(/\d/)
-        ]],
-        confirmPassword: ['', Validators.required]
-      }, { validators: this.passwordsMatch });
+        username: [data.username, Validators.required]
+      });
     });
-  }
-
-  passwordsMatch(group: AbstractControl): ValidationErrors | null {
-    const pass = group.get('password')?.value;
-    const confirm = group.get('confirmPassword')?.value;
-    return pass === confirm ? null : { mismatch: true };
-  }
-
-  togglePassword() {
-    this.showPassword = !this.showPassword;
-  }
-
-  toggleConfirmPassword() {
-    this.showConfirmPassword = !this.showConfirmPassword;
   }
 
   onSubmit() {
     if (!this.profileForm.valid || !this.profile) return;
     this.isSubmitting = true;
     const values = { ...this.profileForm.value } as Record<string, unknown>;
-    delete values['confirmPassword'];
 
     const changes: Partial<UserData> = {};
     const currentProfile = this.profile as unknown as Record<string, unknown>;
@@ -84,7 +61,7 @@ export class ProfileComponent implements OnInit {
         (changes as unknown as Record<string, unknown>)[key] = values[key];
       }
     });
-    this.userService.patchUser(this.profile.id!, changes).then(() => {
+    this.userService.patchUser(this.profile.id!, changes).finally(() => {
       this.isSubmitting = false;
     });
   }
